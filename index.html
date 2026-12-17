@@ -207,7 +207,7 @@
               class="w-full pl-10 pr-4 py-2.5 rounded-full surface-card text-sm placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/50" />
           </div>
           <button id="openStudioBtn" type="button"
-            class="px-4 py-2.5 rounded-full bg-accent text-[#0E0E10] text-xs sm:text-sm font-semibold hover:bg-accent-dark transition-colors whitespace-nowrap flex items-center justify-center gap-1.5">
+            class="hidden px-4 py-2.5 rounded-full bg-accent text-[#0E0E10] text-xs sm:text-sm font-semibold hover:bg-accent-dark transition-colors whitespace-nowrap items-center justify-center gap-1.5">
             <span>+</span> Gerenciar Artes
           </button>
         </div>
@@ -1514,7 +1514,10 @@
           <p class="text-[11px] uppercase tracking-[0.2em] text-accent font-medium">Estúdio do Portfólio</p>
           <h3 class="font-serif text-xl font-medium">Adicionar & Categorizar Artes</h3>
         </div>
-        <button id="closeStudioBtn" type="button" class="w-9 h-9 rounded-full surface-card flex items-center justify-center text-secondary hover:text-accent">✕</button>
+        <div class="flex items-center gap-2">
+          <button id="lockStudioBtn" type="button" class="px-3 py-1.5 rounded-full surface-card text-[11px] text-secondary hover:text-accent">Sair do modo dono</button>
+          <button id="closeStudioBtn" type="button" class="w-9 h-9 rounded-full surface-card flex items-center justify-center text-secondary hover:text-accent">✕</button>
+        </div>
       </div>
 
       <div class="flex items-center gap-2 px-6 pt-4 border-b border-subtle pb-3 overflow-x-auto">
@@ -1621,7 +1624,48 @@
       const manageList = document.getElementById('studioManageList');
       let pendingSlides = [];
 
+      const ADMIN_PIN = 'pablo2026';
+      const ADMIN_SESSION_KEY = 'pa_owner_unlocked';
+
+      function isOwnerUnlocked() {
+        return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
+      }
+      function setOwnerUnlocked(val) {
+        if (val) {
+          sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+          openBtn.classList.remove('hidden');
+          openBtn.classList.add('flex');
+        } else {
+          sessionStorage.removeItem(ADMIN_SESSION_KEY);
+          openBtn.classList.add('hidden');
+          openBtn.classList.remove('flex');
+        }
+      }
+      function promptOwnerUnlock() {
+        if (isOwnerUnlocked()) { openStudio(); return; }
+        const pin = prompt('Modo Dono — Digite o PIN de acesso:');
+        if (pin === ADMIN_PIN) {
+          setOwnerUnlocked(true);
+          openStudio();
+          showToast('Modo dono ativado!');
+        } else if (pin !== null) {
+          showToast('PIN incorreto.');
+        }
+      }
+
+      if (isOwnerUnlocked()) setOwnerUnlocked(true);
+      if (new URLSearchParams(location.search).has('admin')) {
+        promptOwnerUnlock();
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'e') {
+          e.preventDefault();
+          promptOwnerUnlock();
+        }
+      });
+
       function openStudio() {
+        if (!isOwnerUnlocked()) { promptOwnerUnlock(); return; }
         renderStudioCategorySelect();
         renderStudioManageList();
         modal.classList.remove('hidden');
@@ -1631,6 +1675,12 @@
         modal.classList.add('hidden');
         modal.classList.remove('flex');
       }
+
+      document.getElementById('lockStudioBtn').addEventListener('click', () => {
+        setOwnerUnlocked(false);
+        closeStudio();
+        showToast('Modo dono desativado.');
+      });
 
       openBtn.addEventListener('click', openStudio);
       closeBtn.addEventListener('click', closeStudio);
